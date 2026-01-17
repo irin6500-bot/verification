@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Server Verification</title>
+
+<style>
+:root {
+  --bg: linear-gradient(135deg,#020617,#0f172a);
+  --glass: rgba(255,255,255,0.08);
+  --text: #e5e7eb;
+  --border: rgba(255,255,255,0.15);
+  --accent: #22c55e;
+}
+.light {
+  --bg: linear-gradient(135deg,#e2e8f0,#f8fafc);
+  --glass: rgba(255,255,255,0.85);
+  --text: #020617;
+  --border: rgba(0,0,0,0.15);
+  --accent: #2563eb;
+}
+
+* { box-sizing: border-box; transition: .3s ease; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.container {
+  width: 820px;
+  background: var(--glass);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 0 40px rgba(0,0,0,.6);
+  position: relative;
+}
+
+/* header */
+.header { display: flex; justify-content: space-between; align-items: center; }
+.title { font-size: 24px; font-weight: 700; }
+
+/* theme toggle */
+.theme {
+  width: 55px; height: 28px;
+  background: var(--border);
+  border-radius: 50px;
+  cursor: pointer;
+  position: relative;
+}
+.theme::before { content: "🌙"; position: absolute; left: 6px; top: 4px; }
+.theme::after  { content: "☀️"; position: absolute; right: 6px; top: 4px; }
+.ball {
+  width: 22px; height: 22px;
+  background: white;
+  border-radius: 50%;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+}
+.light .ball { left: 30px; background: #020617; }
+
+/* nav */
+.nav {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 60px;
+  margin: 30px 0;
+  padding-bottom: 10px;
+}
+.nav button {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: .6;
+}
+.nav button.active { opacity: 1; }
+.indicator {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 50px;
+  box-shadow: 0 0 15px var(--accent);
+  left: 0;
+}
+
+/* inputs */
+input {
+  width: 100%;
+  padding: 13px;
+  margin-top: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+input:focus {
+  outline: none;
+  box-shadow: 0 0 12px var(--accent);
+}
+
+/* buttons */
+.verify-btn {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 14px;
+  border: none;
+  background: var(--accent);
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.verify-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 25px var(--accent);
+}
+
+/* table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+th, td {
+  padding: 14px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+th { opacity: .8; }
+tr:hover { background: rgba(255,255,255,.05); }
+
+.remove-btn {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  background: red;
+  color: white;
+  cursor: pointer;
+}
+.remove-btn:hover { background: darkred; }
+
+.hidden { display: none; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <div class="title">🔐 Server Verification</div>
+    <div class="theme" onclick="toggleTheme()">
+      <div class="ball"></div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button id="btnVerify" class="active" onclick="showVerify()">Verify</button>
+    <button id="btnList" onclick="showList()">Members</button>
+    <div class="indicator" id="indicator"></div>
+  </div>
+
+  <!-- VERIFY PAGE -->
+  <div id="verifyPage">
+    <input id="username" placeholder="User Name">
+    <input id="displayname" placeholder="Display Name">
+    <input id="userid" placeholder="User ID">
+    <input id="country" placeholder="Country (type here)">
+
+    <button class="verify-btn" onclick="verify()">VERIFY</button>
+  </div>
+
+  <!-- LIST PAGE -->
+  <div id="listPage" class="hidden">
+    <input id="search" placeholder="Search username, ID or country" onkeyup="searchMember()">
+
+    <table>
+      <thead>
+        <tr>
+          <th>User Name</th>
+          <th>Display Name</th>
+          <th>User ID</th>
+          <th>Country</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="memberList"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+/* theme */
+if (localStorage.getItem("theme") === "light")
+  document.body.classList.add("light");
+
+function toggleTheme() {
+  document.body.classList.toggle("light");
+  localStorage.setItem("theme",
+    document.body.classList.contains("light") ? "light" : "dark");
+}
+
+/* nav indicator */
+const indicator = document.getElementById("indicator");
+const btnVerify = document.getElementById("btnVerify");
+const btnList = document.getElementById("btnList");
+
+function moveIndicator(btn) {
+  indicator.style.left = btn.offsetLeft + "px";
+  indicator.style.width = btn.offsetWidth + "px";
+}
+moveIndicator(btnVerify);
+
+/* pages */
+function showVerify() {
+  verifyPage.classList.remove("hidden");
+  listPage.classList.add("hidden");
+  btnVerify.classList.add("active");
+  btnList.classList.remove("active");
+  moveIndicator(btnVerify);
+}
+
+function showList() {
+  verifyPage.classList.add("hidden");
+  listPage.classList.remove("hidden");
+  btnList.classList.add("active");
+  btnVerify.classList.remove("active");
+  moveIndicator(btnList);
+  load();
+}
+
+/* data */
+function verify() {
+  let data = JSON.parse(localStorage.getItem("members")) || [];
+  if (!username.value || !displayname.value || !userid.value || !country.value)
+    return alert("Fill all fields");
+
+  data.push({
+    u: username.value,
+    d: displayname.value,
+    i: userid.value,
+    c: country.value
+  });
+
+  localStorage.setItem("members", JSON.stringify(data));
+
+  username.value = displayname.value = userid.value = country.value = "";
+  alert("Verified!");
+}
+
+function load() {
+  let data = JSON.parse(localStorage.getItem("members")) || [];
+  memberList.innerHTML = "";
+  data.forEach((m, index) => {
+    memberList.innerHTML += `
+      <tr>
+        <td>${m.u}</td>
+        <td>${m.d}</td>
+        <td>${m.i}</td>
+        <td>${m.c}</td>
+        <td><button class="remove-btn" onclick="removeMember(${index})">Remove</button></td>
+      </tr>`;
+  });
+}
+
+function searchMember() {
+  let q = search.value.toLowerCase();
+  let data = JSON.parse(localStorage.getItem("members")) || [];
+  memberList.innerHTML = "";
+  data.filter(m =>
+    m.u.toLowerCase().includes(q) ||
+    m.i.includes(q) ||
+    m.c.toLowerCase().includes(q)
+  ).forEach((m, index) => {
+    memberList.innerHTML += `
+      <tr>
+        <td>${m.u}</td>
+        <td>${m.d}</td>
+        <td>${m.i}</td>
+        <td>${m.c}</td>
+        <td><button class="remove-btn" onclick="removeMember(${index})">Remove</button></td>
+      </tr>`;
+  });
+}
+
+/* remove with admin password */
+function removeMember(index) {
+  const pwd = prompt("Enter admin password to remove member:");
+  if (pwd !== "09042007") { // your admin password
+    alert("Wrong password! Member not removed.");
+    return;
+  }
+  if (!confirm("Are you sure you want to remove this member?")) return;
+  let data = JSON.parse(localStorage.getItem("members")) || [];
+  data.splice(index, 1);
+  localStorage.setItem("members", JSON.stringify(data));
+  load();
+}
+</script>
+
+</body>
+</html>
